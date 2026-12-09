@@ -147,18 +147,43 @@ int spi_select_slave(spi_port_t port, spi_cs_t cs, bool active)
             break;
         case SPI_PORT_1:
             /* TODO: Define the CS pins pf port 1 */
+            /*A05 - Unimplemented chip select report success*/
+            if(cs != SPI_CS_NONE)
+            {
+                err = -1;
+            }
             break;
         case SPI_PORT_2:
             /* TODO: Define the CS pins pf port 2 */
+            /*A05 - Unimplemented chip select report success*/
+            if(cs != SPI_CS_NONE)
+            {
+                err = -1;
+            }
             break;
         case SPI_PORT_3:
             /* TODO: Define the CS pins pf port 3 */
+            /*A05 - Unimplemented chip select report success*/
+            if(cs != SPI_CS_NONE)
+            {
+                err = -1;
+            }
             break;
         case SPI_PORT_4:
             /* TODO: Define the CS pins pf port 4 */
+            /*A05 - Unimplemented chip select report success*/
+            if(cs != SPI_CS_NONE)
+            {
+                err = -1;
+            }
             break;
         case SPI_PORT_5:
             /* TODO: Define the CS pins pf port 5 */
+            /*A05 - Unimplemented chip select report success*/
+            if(cs != SPI_CS_NONE)
+            {
+                err = -1;
+            }
             break;
         default:
         #if defined(CONFIG_DRIVERS_DEBUG_ENABLED) && (CONFIG_DRIVERS_DEBUG_ENABLED == 1)

@@ -217,6 +217,13 @@ int mt25q_read_flash_description(flash_description_t *fdo)
                                             if ((flag & 1U) > 0U)   /* Test addressing bit of flag status reg (bit 0) */
                                             {
                                                 fdo->num_adr_byte = MT25Q_ADDRESS_MODE_4_BYTE;
+                                                /*A15 - Four-byte addressing failure can report success */
+                                                err = 0;
+                                            }
+
+                                            else
+                                            {
+                                                err = -1;
                                             }
 
                                             err = 0;
@@ -437,13 +444,24 @@ int mt25q_die_erase(mt25q_sector_t die)
                                     uint8_t flag = 0;
                                     if (mt25q_read_flag_status_register(&flag) == 0)
                                     {
+                                        /*if((flag & MT25Q_ERASE_ERROR_MASK))
                                         if (mt25q_clear_flag_status_register() == 0)
                                         {
                                             if (i < MT25Q_SECTOR_ERASE_TIMEOUT_MS)
                                             {
                                                 err = 0;
                                             }
+                                        }*/
+                                        if ((flag & MT25Q_ERASE_ERROR_MASK) != 0U) 
+                                        {
+                                            err = -1;
+                                        } 
+                                        else if (i < MT25Q_SECTOR_ERASE_TIMEOUT_MS) 
+                                        {
+                                            err = 0;
                                         }
+                                        if (mt25q_clear_flag_status_register() != 0)
+                                            err = -1;
                                     }
                                 }
                             }
@@ -523,13 +541,25 @@ int mt25q_sector_erase(mt25q_sector_t sector)
                                     uint8_t flag = 0;
                                     if (mt25q_read_flag_status_register(&flag) == 0)
                                     {
-                                        if (mt25q_clear_flag_status_register() == 0)
+                                        /*if (mt25q_clear_flag_status_register() == 0)
                                         {
                                             if (i < MT25Q_SECTOR_ERASE_TIMEOUT_MS)
                                             {
                                                 err = 0;
                                             }
+                                        }*/
+/*A17 Erase error flags */
+
+                                        if ((flag & MT25Q_ERASE_ERROR_MASK) != 0U)
+                                        {
+                                            err = -1;
+                                        } 
+                                        else if (i < MT25Q_SECTOR_ERASE_TIMEOUT_MS) 
+                                        {
+                                            err = 0;
                                         }
+                                            if (mt25q_clear_flag_status_register() != 0)
+                                                err = -1;
                                     }
                                 }
                             }
@@ -609,13 +639,25 @@ int mt25q_sub_sector_erase(mt25q_sector_t sub)
                                     uint8_t flag = 0;
                                     if (mt25q_read_flag_status_register(&flag) == 0)
                                     {
-                                        if (mt25q_clear_flag_status_register() == 0)
+                                        /*if (mt25q_clear_flag_status_register() == 0)
                                         {
                                             if (i < MT25Q_SECTOR_ERASE_TIMEOUT_MS)
                                             {
                                                 err = 0;
                                             }
+                                        }*/
+/*A17 Erase error flags */
+
+                                        if ((flag & MT25Q_ERASE_ERROR_MASK) != 0U)
+                                        {
+                                            err = -1;
+                                        } 
+                                        else if (i < MT25Q_SECTOR_ERASE_TIMEOUT_MS) 
+                                        {
+                                            err = 0;
                                         }
+                                            if (mt25q_clear_flag_status_register() != 0)
+                                                err = -1;
                                     }
                                 }
                             }
@@ -700,8 +742,13 @@ int mt25q_read(uint32_t adr, uint8_t *data, uint16_t len)
     int err = -1;
 
 	/* Validate address input */
-    if (adr <= mt25q_get_max_address())
+    /*if (adr <= mt25q_get_max_address())
+    {/* A016 Flash access can extend beyond the device */
+
+    if (data == NULL || len == 0U || adr >= mt25q_fdo.size || (uint32_t)len > mt25q_fdo.size - adr)
     {
+        return -1;
+    }
         uint8_t cmd = MT25Q_READ;
         uint8_t adr_arr[4] = {0};
 
@@ -721,29 +768,39 @@ int mt25q_read(uint32_t adr, uint8_t *data, uint16_t len)
 
         if (mt25q_mutex_take() == 0)
         {
-            if (mt25q_spi_select() == 0)
+            // if (mt25q_spi_select() == 0)
+            // {
+            //     /* Write the READ command */
+            //     if (mt25q_spi_write_only(&cmd, 1) == 0)
+            //     {
+            //         /* Write the address */
+            //         if (mt25q_spi_write_only(adr_arr, mt25q_fdo.num_adr_byte) == 0)
+            //         {
+            //             /* Read the data */
+            //             if (mt25q_spi_read_only(data, len) == 0)
+            //             {
+            //                 if (mt25q_spi_unselect() == 0)
+            //                 {
+            //                     err = 0;
+            //                 }
+            //             }
+            //         }
+            //     }
+            // } 
+            /*A18*/
+            if (mt25q_spi_select() == 0) 
             {
-                /* Write the READ command */
-                if (mt25q_spi_write_only(&cmd, 1) == 0)
-                {
-                    /* Write the address */
-                    if (mt25q_spi_write_only(adr_arr, mt25q_fdo.num_adr_byte) == 0)
-                    {
-                        /* Read the data */
-                        if (mt25q_spi_read_only(data, len) == 0)
-                        {
-                            if (mt25q_spi_unselect() == 0)
-                            {
-                                err = 0;
-                            }
-                        }
-                    }
-                }
+                err = -1;
+
+                if (mt25q_spi_write_only(&cmd, 1) == 0 && mt25q_spi_write_only(adr_arr, mt25q_fdo.num_adr_byte) == 0 &&  mt25q_spi_read_only(data, len) == 0)
+                        err = 0;
+                        if (mt25q_spi_unselect() != 0) 
+                            err = -1;
             }
 
             (void)mt25q_mutex_give();
         }
-    }
+    //}
 
     return err;
 }

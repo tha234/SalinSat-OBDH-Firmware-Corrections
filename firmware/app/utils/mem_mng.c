@@ -50,7 +50,9 @@
 #define CRC8_INITIAL_VAL 0x00U     
 #define BAK_INIT_VAL     0xAAU   
 
-static uint8_t crc8(uint8_t *data, uint8_t len);
+/*A10 - CRC length is limited to 255 bytes*/
+//static uint8_t crc8(uint8_t *data, uint8_t len);
+static uint8_t crc8(uint8_t *data, size_t len);
 
 static inline bool crc_is_valid(uint8_t *data, uint8_t len, uint8_t crc_to_check);
 
@@ -206,12 +208,21 @@ int mem_mng_write_data_to_flash_page(uint8_t *data, uint32_t *page, uint32_t pag
         sys_log_print_event_from_module(SYS_LOG_INFO, MEM_MNG_NAME, "Module sector will overflow! Cleaning memory to avoid corruption...");
         sys_log_new_line();
 
-        uint8_t retry_count = 5U;
+        // uint8_t retry_count = 5U;
 
-        do
+        // do
+        // {
+        //     err = mem_mng_erase_flash(&sat_data_buf.obdh);
+        // } while ((err < 0) && (retry_count > 0U));
+
+        /*A07 - Flash erase retry does not end*/
+        for(uint8_t attempt = 0; attempt < 5U; ++attempt)
         {
             err = mem_mng_erase_flash(&sat_data_buf.obdh);
-        } while ((err < 0) && (retry_count > 0U));
+            if (err == 0) break;
+        }
+
+        if (err != 0) return err;
     }
 
     if (media_write(MEDIA_NOR, (*page) * page_size, data, page_size) == 0)
@@ -275,6 +286,8 @@ void mem_mng_reset_page_count(media_data_t *media)
     media->last_page_obdh_data    = CONFIG_MEM_OBDH_DATA_START_PAGE;
     media->last_page_eps_data     = CONFIG_MEM_EPS_DATA_START_PAGE;
     media->last_page_ttc_0_data   = CONFIG_MEM_TTC_0_DATA_START_PAGE;
+    /*A09 - TTC1 page pointer not reset*/
+    media->last_page_ttc_1_data   = CONFIG_MEM_TTC_1_DATA_START_PAGE;
     media->last_page_ant_data     = CONFIG_MEM_ANT_DATA_START_PAGE;
     media->last_page_edc_data     = CONFIG_MEM_EDC_DATA_START_PAGE;
     media->last_page_px_data      = CONFIG_MEM_PX_DATA_START_PAGE;
@@ -353,12 +366,16 @@ int mem_mng_save_tc_queue_to_fram(struct conops_cmd_queue *queue)
     return err;
 }
 
-static uint8_t crc8(uint8_t *data, uint8_t len)
+//static uint8_t crc8(uint8_t *data, uint8_t len)
+/*A10 - CRC length is limited to 255 bytes*/
+static uint8_t crc8(uint8_t *data, size_t len)
 {
     uint8_t crc = CRC8_INITIAL_VAL;
 
-    uint8_t i = 0U;
-    for(i = 0; i < len; i++)
+    /*A10 - CRC length is limited to 255 bytes*/
+    //uint8_t i = 0U;
+    //for(i = 0; i < len; i++)
+    for(size_t i = 0; i < len; i++)
     {
         crc ^= data[i];
 

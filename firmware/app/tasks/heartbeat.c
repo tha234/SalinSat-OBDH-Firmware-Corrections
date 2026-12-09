@@ -35,6 +35,8 @@
 
 #include <devices/leds/leds.h>
 
+#include <system/sys_log/sys_log.h>
+
 #include "heartbeat.h"
 #include "startup.h"
 
@@ -46,6 +48,14 @@ void vTaskHeartbeat(void *p)
 
     /* Wait startup task to finish */
     (void)xEventGroupWaitBits(task_startup_status, TASK_STARTUP_DONE, pdFALSE, pdTRUE, pdMS_TO_TICKS(TASK_HEARTBEAT_INIT_TIMEOUT_MS));
+
+    /* Fixing TASK_STARTUP_DONE execution*/
+    if((0x01 & TASK_STARTUP_DONE) == 0x00)
+    {
+        sys_log_print_event_from_module(SYS_LOG_ERROR, TASK_HEARTBEAT_NAME, "Failed: Heartbeat starts before TASK_STARTUP_DONE is done!");
+        sys_log_new_line();
+        vTaskSuspend(NULL);
+    }
 
     TickType_t last_cycle = xTaskGetTickCount();
 

@@ -80,6 +80,10 @@
 #define MT25Q_ADDRESS_MODE_3_BYTE           3U          /**< 3 byte address mode. */
 #define MT25Q_ADDRESS_MODE_4_BYTE           4U          /**< 4 byte address mode. */
 
+/* A17 - Erase error flags are read but not evaluated */
+/* Masks */
+#define MT25Q_ERASE_ERROR_MASK              0x20U       /**< 5 bit: erase. 0: clear. 1: failure or protection error */
+
 /**
  * \brief Sector type.
  */
