@@ -42,6 +42,9 @@
 
 #include "i2c.h"
 
+/* A01-T1 - Temporary fault injection */
+//static volatile uint8_t test_force_start_timeout = 0U;
+
 int i2c_init(i2c_port_t port, i2c_config_t config)
 {
     int err = 0;
@@ -223,25 +226,43 @@ int i2c_write(i2c_port_t port, i2c_slave_adr_t adr, uint8_t *data, uint16_t len)
 int i2c_read(i2c_port_t port, i2c_slave_adr_t adr, uint8_t *data, uint16_t len)
 {
     int err = 0;
+    uint16_t timeout = 0;
+    uint16_t base_address = UINT16_MAX;
+    bool stop_requested = false;
+
+    switch(port)
+    {
+        case I2C_PORT_0:    base_address = USCI_B0_BASE;    break;
+        case I2C_PORT_1:    base_address = USCI_B1_BASE;    break;
+        case I2C_PORT_2:    base_address = USCI_B2_BASE;    break;
+        default:
+        #if defined(CONFIG_DRIVERS_DEBUG_ENABLED) && (CONFIG_DRIVERS_DEBUG_ENABLED == 1)
+            sys_log_print_event_from_module(SYS_LOG_ERROR, I2C_MODULE_NAME, "Invalid port during read!");
+            sys_log_new_line();
+        #endif /* CONFIG_DRIVERS_DEBUG_ENABLED */
+            err = -1;   /* Invalid I2C port */
+            break;
+    }
 
     /* Verifies if the slave address is lesser than 7-bits */
     if (adr <= 128U)
     {
-        uint16_t base_address = UINT16_MAX;
+        /* A01 - Timeout is never reported correctly */
+        // uint16_t base_address = UINT16_MAX;
 
-        switch(port)
-        {
-            case I2C_PORT_0:    base_address = USCI_B0_BASE;    break;
-            case I2C_PORT_1:    base_address = USCI_B1_BASE;    break;
-            case I2C_PORT_2:    base_address = USCI_B2_BASE;    break;
-            default:
-            #if defined(CONFIG_DRIVERS_DEBUG_ENABLED) && (CONFIG_DRIVERS_DEBUG_ENABLED == 1)
-                sys_log_print_event_from_module(SYS_LOG_ERROR, I2C_MODULE_NAME, "Invalid port during read!");
-                sys_log_new_line();
-            #endif /* CONFIG_DRIVERS_DEBUG_ENABLED */
-                err = -1;   /* Invalid I2C port */
-                break;
-        }
+        // switch(port)
+        // {
+        //     case I2C_PORT_0:    base_address = USCI_B0_BASE;    break;
+        //     case I2C_PORT_1:    base_address = USCI_B1_BASE;    break;
+        //     case I2C_PORT_2:    base_address = USCI_B2_BASE;    break;
+        //     default:
+        //     #if defined(CONFIG_DRIVERS_DEBUG_ENABLED) && (CONFIG_DRIVERS_DEBUG_ENABLED == 1)
+        //         sys_log_print_event_from_module(SYS_LOG_ERROR, I2C_MODULE_NAME, "Invalid port during read!");
+        //         sys_log_new_line();
+        //     #endif /* CONFIG_DRIVERS_DEBUG_ENABLED */
+        //         err = -1;   /* Invalid I2C port */
+        //         break;
+        // }
 
         if (err == 0)
         {
@@ -251,24 +272,48 @@ int i2c_read(i2c_port_t port, i2c_slave_adr_t adr, uint8_t *data, uint16_t len)
 
             USCI_B_I2C_enable(base_address);
 
-            uint16_t timeout = 0;
+            /* A01 - Timeout is never reported correctly */
+            //uint16_t timeout = 0;
 
             /* Starts the transmission */
             HWREG8(base_address + OFS_UCBxCTL1) |= UCTXSTT;
 
-            /* Wait Slave Address ACK */
-            while((HWREG8(base_address + OFS_UCBxCTL1) & UCTXSTT) && (timeout < I2C_SLAVE_TIMEOUT))
+            /* A01 - Timeout is never reported correctly */
+            // /* Wait Slave Address ACK */
+            // while((HWREG8(base_address + OFS_UCBxCTL1) & UCTXSTT) && (timeout < I2C_SLAVE_TIMEOUT))
+            // {
+            //     timeout++;
+            // }
+
+            /* Wait for START completion */
+            // while ((HWREG8(base_address + OFS_UCBxCTL1) & UCTXSTT)
+            //     || (test_force_start_timeout != 0U))
+            while (HWREG8(base_address + OFS_UCBxCTL1) & UCTXSTT)
             {
-                timeout++;
+                if (++timeout >= I2C_SLAVE_TIMEOUT)
+                {
+                    err = -1;
+                    goto transfer_failed;
+                }
             }
 
             uint16_t i = 0;
             for(i = 0; i < (len - 1U); i++)
             {
-                /* Wait to receive data and shift data on buffer */
-                while((!(HWREG8(base_address + OFS_UCBxIFG) & UCRXIFG)) && (timeout < I2C_SLAVE_TIMEOUT))
+                /* A01 - Timeout is never reported correctly */
+                // /* Wait to receive data and shift data on buffer */
+                // while((!(HWREG8(base_address + OFS_UCBxIFG) & UCRXIFG)) && (timeout < I2C_SLAVE_TIMEOUT))
+                // {
+                //     timeout++;
+                // }
+                /* A01 - Timeout is never reported correctly */
+                while(!(HWREG8(base_address + OFS_UCBxIFG) & UCRXIFG))
                 {
-                    timeout++;
+                    if (++timeout >= I2C_SLAVE_TIMEOUT) 
+                    {
+                        err = -1;
+                        goto transfer_failed;
+                    }
                 }
 
                 /* Receive a byte and increment the pointer */
@@ -277,11 +322,22 @@ int i2c_read(i2c_port_t port, i2c_slave_adr_t adr, uint8_t *data, uint16_t len)
 
             /* Prepares to stop the transmission */
             HWREG8(base_address + OFS_UCBxCTL1) |= UCTXSTP;
+            stop_requested = true;
+            /* A01 - Timeout is never reported correctly */
+            // /* Wait to receive data and shift data on buffer */
+            // while((!(HWREG8(base_address + OFS_UCBxIFG) & UCRXIFG)) && (timeout < I2C_SLAVE_TIMEOUT))
+            // {
+            //     timeout++;
+            // }
 
-            /* Wait to receive data and shift data on buffer */
-            while((!(HWREG8(base_address + OFS_UCBxIFG) & UCRXIFG)) && (timeout < I2C_SLAVE_TIMEOUT))
+            /* A01 - Timeout is never reported correctly */
+            while(!(HWREG8(base_address + OFS_UCBxIFG) & UCRXIFG))
             {
-                timeout++;
+                if (++timeout >= I2C_SLAVE_TIMEOUT)
+                {
+                    err = -1;
+                    goto transfer_failed;
+                }
             }
 
             /* Receive a byte and increment the pointer */
@@ -309,6 +365,37 @@ int i2c_read(i2c_port_t port, i2c_slave_adr_t adr, uint8_t *data, uint16_t len)
     }
 
     return err;
+
+    /* A01 - Timeout is never reported correclty */
+    transfer_failed:
+        /* Attempt to stop */
+        timeout = 0;
+        /* Avoid requesting STOP twice*/
+        if(!stop_requested)
+        {
+            HWREG8(base_address + OFS_UCBxCTL1) |= UCTXSTP;
+        }
+
+        /* Wait for STOP completion*/
+        while((HWREG8(base_address + OFS_UCBxCTL1) & UCTXSTP) && (timeout < I2C_SLAVE_TIMEOUT))
+        {
+            timeout++;
+        }
+
+        /* Force I2C disable */
+        USCI_B_I2C_disable(base_address);
+
+        /* Clear pending transaction requests */
+        HWREG8(base_address + OFS_UCBxCTL1) &= ~(UCTXSTT | UCTXSTP | UCTXNACK);
+
+        /* Clear pending flags */
+        HWREG8(base_address + OFS_UCBxIFG) = 0;
+
+        /* Force I2C enable */
+        USCI_B_I2C_enable(base_address);
+
+        return -1;
+        
 }
 
 /** \} End of i2c group */

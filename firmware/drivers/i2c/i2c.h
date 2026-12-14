@@ -38,6 +38,7 @@
 #define I2C_H_
 
 #include <stdint.h>
+#include <stdbool.h>
 
 #define I2C_MODULE_NAME         "I2C"
 
