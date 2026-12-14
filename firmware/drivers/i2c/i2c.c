@@ -297,6 +297,13 @@ int i2c_read(i2c_port_t port, i2c_slave_adr_t adr, uint8_t *data, uint16_t len)
                 }
             }
 
+            /* A01-N: reject an address NACK before the normal STOP or RX path. */
+            if (HWREG8(base_address + OFS_UCBxIFG) & UCNACKIFG)
+            {
+                err = -1;
+                goto transfer_failed;
+            }
+
             uint16_t i = 0;
             for(i = 0; i < (len - 1U); i++)
             {
@@ -307,8 +314,19 @@ int i2c_read(i2c_port_t port, i2c_slave_adr_t adr, uint8_t *data, uint16_t len)
                 //     timeout++;
                 // }
                 /* A01 - Timeout is never reported correctly */
-                while(!(HWREG8(base_address + OFS_UCBxIFG) & UCRXIFG))
+                for (;;)
                 {
+                    /* Sample once so a NACK takes priority over RX-ready. */
+                    const uint8_t flags = HWREG8(base_address + OFS_UCBxIFG);
+                    if (flags & UCNACKIFG)
+                    {
+                        err = -1;
+                        goto transfer_failed;
+                    }
+                    if (flags & UCRXIFG)
+                    {
+                        break;
+                    }
                     if (++timeout >= I2C_SLAVE_TIMEOUT) 
                     {
                         err = -1;
@@ -331,8 +349,19 @@ int i2c_read(i2c_port_t port, i2c_slave_adr_t adr, uint8_t *data, uint16_t len)
             // }
 
             /* A01 - Timeout is never reported correctly */
-            while(!(HWREG8(base_address + OFS_UCBxIFG) & UCRXIFG))
+            for (;;)
             {
+                /* Sample once so a NACK takes priority over RX-ready. */
+                const uint8_t flags = HWREG8(base_address + OFS_UCBxIFG);
+                if (flags & UCNACKIFG)
+                {
+                    err = -1;
+                    goto transfer_failed;
+                }
+                if (flags & UCRXIFG)
+                {
+                    break;
+                }
                 if (++timeout >= I2C_SLAVE_TIMEOUT)
                 {
                     err = -1;
